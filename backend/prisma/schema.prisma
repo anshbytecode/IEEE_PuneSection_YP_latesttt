@@ -1,10 +1,10 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-}
-
-generator client {
-  provider = "prisma-client-js"
 }
 
 model Admin {
@@ -12,37 +12,37 @@ model Admin {
   name         String
   email        String   @unique
   passwordHash String   @map("password_hash")
-  role         String   @default("admin") // "admin" or "superadmin"
-  blogs        Blog[]
+  role         String   @default("admin")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
+  blogs        Blog[]
 
   @@map("admins")
 }
 
 model Event {
-  id               String              @id @default(uuid())
-  vtoolsId         String?             @unique @map("vtools_id") // External IEEE vTools event ID for upsert deduplication
-  title            String
-  shortDescription String              @map("short_description")
-  fullDescription  String              @map("full_description")
-  bannerUrl        String              @map("banner_url")
-  galleryUrls      String              @default("[]") @map("gallery_urls") // SQLite doesn't support String[], we store as stringified JSON
-  videoUrl         String?             @map("video_url")
-  eventDate        DateTime            @map("event_date")
-  venue            String
-  registrationLink String?             @map("registration_link")
-  sdgAlignment     String              @default("[]") @map("sdg_alignment") // SQLite doesn't support String[], we store as stringified JSON
-  category         String
-  status           String              @default("Upcoming") // "Upcoming" or "Completed"
-  isDeleted        Boolean             @default(false) @map("is_deleted")
-  rawData          String?             @map("raw_data") // Original API response JSON for provenance
-  registrations    EventRegistration[]
-  media            Media[]
+  id                 String              @id @default(uuid())
+  title              String
+  shortDescription   String              @map("short_description")
+  fullDescription    String              @map("full_description")
+  bannerUrl          String              @map("banner_url")
+  galleryUrls        String              @default("[]") @map("gallery_urls")
+  videoUrl           String?             @map("video_url")
+  eventDate          DateTime            @map("event_date")
+  venue              String
+  registrationLink   String?             @map("registration_link")
+  sdgAlignment       String              @default("[]") @map("sdg_alignment")
+  category           String
+  status             String              @default("Upcoming")
+  isDeleted          Boolean             @default(false) @map("is_deleted")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  rawData            String?             @map("raw_data")
+  vtoolsId           String?             @unique @map("vtools_id")
+  registrations      EventRegistration[]
+  eventSources       EventSource[]
+  media              Media[]
   organizationEvents OrganizationEvent[]
-  eventSources     EventSource[]
-  createdAt        DateTime            @default(now()) @map("created_at")
-  updatedAt        DateTime            @updatedAt @map("updated_at")
 
   @@index([isDeleted])
   @@index([category])
@@ -51,39 +51,37 @@ model Event {
   @@map("events")
 }
 
-// IEEE Organization Unit (Section 6 of spec)
 model Organization {
-  id                String              @id @default(uuid())
-  externalId        String              @unique @map("external_id") // e.g. "YP00120"
-  externalIdType    String              @default("IEEE_SPOID") @map("external_id_type")
-  canonicalName     String              @map("canonical_name") // e.g. "IEEE Young Professionals Pune"
-  officialName      String?             @map("official_name") // e.g. "Pune Section Affinity Group, YP"
-  organizationType  String?             @map("organization_type") // AFFINITY_GROUP, SECTION, etc.
-  parentSection     String?             @map("parent_section")
-  city              String?
-  country           String?
-  active            Boolean             @default(true)
+  id                 String              @id @default(uuid())
+  externalId         String              @unique @map("external_id")
+  externalIdType     String              @default("IEEE_SPOID") @map("external_id_type")
+  canonicalName      String              @map("canonical_name")
+  officialName       String?             @map("official_name")
+  organizationType   String?             @map("organization_type")
+  parentSection      String?             @map("parent_section")
+  city               String?
+  country            String?
+  active             Boolean             @default(true)
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
   organizationEvents OrganizationEvent[]
-  syncStates        SyncState[]
-  createdAt         DateTime            @default(now()) @map("created_at")
-  updatedAt         DateTime            @updatedAt @map("updated_at")
+  syncStates         SyncState?
 
   @@map("organizations")
 }
 
-// Organization ↔ Event Relationship (Section 8 of spec)
 model OrganizationEvent {
-  id                String       @id @default(uuid())
-  organizationId    String       @map("organization_id")
-  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  eventId           String       @map("event_id")
-  event             Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  relationshipType  String       @map("relationship_type") // PRIMARY_HOST, COHOST, SPONSOR, COSPONSOR, SUPPORTER, PARTNER, UNKNOWN
-  confidence        Float        @default(0.0) // 0.00 to 1.00
-  sourceUrl         String?      @map("source_url")
-  evidence          String?      // Text description of why this relationship was detected
-  verified          Boolean      @default(false)
-  createdAt         DateTime     @default(now()) @map("created_at")
+  id               String       @id @default(uuid())
+  organizationId   String       @map("organization_id")
+  eventId          String       @map("event_id")
+  relationshipType String       @map("relationship_type")
+  confidence       Float        @default(0.0)
+  sourceUrl        String?      @map("source_url")
+  evidence         String?
+  verified         Boolean      @default(false)
+  createdAt        DateTime     @default(now()) @map("created_at")
+  event            Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, eventId, relationshipType])
   @@index([organizationId])
@@ -91,36 +89,33 @@ model OrganizationEvent {
   @@map("organization_events")
 }
 
-// Source Evidence (Section 9 of spec)
 model EventSource {
-  id           String   @id @default(uuid())
-  eventId      String   @map("event_id")
-  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  sourceType   String   @map("source_type") // VTOOLS_API, VTOOLS_EVENT, IEEE_REPORT, IEEE_ENOTICE, etc.
-  sourceUrl    String   @map("source_url")
-  sourceTitle  String?  @map("source_title")
-  retrievedAt  DateTime @default(now()) @map("retrieved_at")
-  contentHash  String?  @map("content_hash")
-  rawContent   String?  @map("raw_content") // Original JSON/HTML content
+  id          String   @id @default(uuid())
+  eventId     String   @map("event_id")
+  sourceType  String   @map("source_type")
+  sourceUrl   String   @map("source_url")
+  sourceTitle String?  @map("source_title")
+  retrievedAt DateTime @default(now()) @map("retrieved_at")
+  contentHash String?  @map("content_hash")
+  rawContent  String?  @map("raw_content")
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@index([sourceType])
   @@map("event_sources")
 }
 
-// Sync State tracking (Section 13 of spec)
 model SyncState {
-  id                   String       @id @default(uuid())
-  organizationId       String       @map("organization_id")
-  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  lastSuccessfulSync   DateTime?    @map("last_successful_sync")
-  lastSyncStatus       String?      @map("last_sync_status") // success, partial, failed
-  lastSyncError        String?      @map("last_sync_error")
-  totalEventsSynced    Int          @default(0) @map("total_events_synced")
-  createdAt            DateTime     @default(now()) @map("created_at")
-  updatedAt            DateTime     @updatedAt @map("updated_at")
+  id                 String       @id @default(uuid())
+  organizationId     String       @unique @map("organization_id")
+  lastSuccessfulSync DateTime?    @map("last_successful_sync")
+  lastSyncStatus     String?      @map("last_sync_status")
+  lastSyncError      String?      @map("last_sync_error")
+  totalEventsSynced  Int          @default(0) @map("total_events_synced")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId])
   @@map("sync_states")
 }
 
@@ -145,12 +140,12 @@ model Blog {
   title         String
   content       String
   thumbnailUrl  String   @map("thumbnail_url")
-  tags          String   @default("[]") @map("tags") // SQLite compatibility
+  tags          String   @default("[]") @map("tags")
   publishStatus String   @default("Draft") @map("publish_status")
   authorId      String?  @map("author_id")
-  author        Admin?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
+  author        Admin?   @relation(fields: [authorId], references: [id])
 
   @@index([publishStatus])
   @@index([createdAt])
@@ -165,9 +160,9 @@ model Media {
   fileSize           Int      @map("file_size")
   cloudinaryPublicId String   @map("cloudinary_public_id")
   eventId            String?  @map("event_id")
-  event              Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
+  event              Event?   @relation(fields: [eventId], references: [id])
 
   @@index([eventId])
   @@index([fileType])
@@ -212,12 +207,12 @@ model NewsletterSubscriber {
 model EventRegistration {
   id                  String   @id @default(uuid())
   eventId             String   @map("event_id")
-  event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   name                String
   email               String
   contact             String?
-  registrationDetails String?  @map("registration_details") // stored as JSON string
+  registrationDetails String?  @map("registration_details")
   registeredAt        DateTime @default(now()) @map("registered_at")
+  event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@map("event_registrations")
@@ -226,8 +221,8 @@ model EventRegistration {
 model StudentBranch {
   id          String          @id @default(uuid())
   name        String          @unique
-  code        String?         
-  established DateTime?       
+  code        String?
+  established DateTime?
   logoUrl     String?         @map("logo_url")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
@@ -237,16 +232,16 @@ model StudentBranch {
 }
 
 model BranchOfficer {
-  id              String        @id @default(uuid())
-  name            String
-  role            String        
-  ieeeNumber      String?       @map("ieee_number")
-  email           String?
-  year            Int           
-  branchId        String        @map("branch_id")
-  studentBranch   StudentBranch @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  id            String        @id @default(uuid())
+  name          String
+  role          String
+  ieeeNumber    String?       @map("ieee_number")
+  email         String?
+  year          Int
+  branchId      String        @map("branch_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  studentBranch StudentBranch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@map("branch_officers")
 }
@@ -254,11 +249,11 @@ model BranchOfficer {
 model GrantAndAward {
   id           String   @id @default(uuid())
   title        String
-  category     String   
+  category     String
   organization String
   amount       String
   year         String
-  status       String   
+  status       String
   badgeColor   String?  @map("badge_color")
   icon         String   @default("Award")
   description  String

@@ -24,4 +24,4 @@ Thumbs.db
 *.sqlite
 *.sqlite-journal
 
-docs/TECHNICAL_REVIEW_DOCUMENTATION.md
+docs/TECHNICAL_REVIEW_DOCUMENTATION.mdbackend/local_backup.dump
